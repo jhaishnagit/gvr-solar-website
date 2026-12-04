@@ -1,0 +1,13 @@
+import React, {useState, useEffect} from 'react';
+import {session} from '../api/client';
+import {title, enums, bools, jsonFields, numeric} from '../config/site';
+import {ContentMediaPicker} from './ContentMediaPicker';
+import {ReferencePicker} from './ReferencePicker';
+import {featureList} from './ServiceCard';
+export function Form({fields,initial={},onSave,button='Save',attachments=false,resource}){
+ const [values,setValues]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [media,setMedia]=useState(initial.attachments||[]),[uploading,setUploading]=useState(false);
+ const change=(k,v)=>setValues(old=>({...old,[k]:v}));
+ return <form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{const payload={};for(const k of fields){let v=values[k];if(k==='features'){payload[k]=featureList(v);continue;}if(v===undefined||v==='')continue;if(jsonFields.includes(k)&&typeof v==='string')v=JSON.parse(v);if(numeric(k))v=Number(v);payload[k]=v;}if(attachments)payload.media_ids=media.map(m=>m.id);await onSave(payload);}catch(e){setError(e.message);}finally{setBusy(false);}}}>
+ <div className="fields">{fields.map(k=><label key={k}>{title(k)}{k==='features'?<textarea rows={5} placeholder="One feature per line" value={Array.isArray(values[k])?values[k].join('\n'):values[k]??''} onChange={e=>change(k,e.target.value)}/>:session()?.role==='ADMIN'&&['media_id','customer_id','project_id','service_id','product_id','page_id','news_id','category_id'].includes(k)?<ReferencePicker resource={resource} field={k} value={values[k]} onChange={v=>change(k,v)}/>:enums[k]?<select value={values[k]??''} onChange={e=>change(k,e.target.value)}><option value="">Select</option>{enums[k].map(v=><option key={v}>{v}</option>)}</select>:bools.includes(k)?<select value={String(values[k]??'')} onChange={e=>change(k,e.target.value==='true')}><option value="">Default</option><option value="true">Yes</option><option value="false">No</option></select>:['description','content','message','review_text','admin_reply','admin_remarks','eligibility','benefits','application_process','summary',...jsonFields].includes(k)?<textarea value={typeof values[k]==='object'?JSON.stringify(values[k]):values[k]??''} onChange={e=>change(k,e.target.value)}/>:<input type={k==='password'?'password':numeric(k)?'number':k.endsWith('_date')||k.startsWith('effective_')?'date':'text'} step="any" value={values[k]??''} onChange={e=>change(k,e.target.value)}/>}</label>)}</div>{attachments&&<ContentMediaPicker value={media} onChange={setMedia} onBusy={setUploading}/ >}{error&&<p className="error">{error}</p>}<button disabled={busy||uploading}>{busy?'Saving…':button}</button></form>;
+}
